@@ -1,59 +1,94 @@
 #!/usr/bin/env python3
-"""Status bar colors for tmux, looked up per repo (or per plain directory).
+"""Status bar colors for tmux, so you can tell windows apart at a glance.
 
 Usage: dir-color.py <path> bg|fg
 
-Keys in COLORS are repo roots, or plain directories outside a git repo.
-Keys may start with "~", so one entry works on macOS and Linux.
-Matching is exact after resolving symlinks.
+The path is resolved through symlinks, then the first rule that matches wins:
 
-  bg -> the mapped background color, or "default" if there is no entry
-  fg -> white or black, whichever has the higher contrast with bg,
-        or "default" if there is no entry
+  1. COLORS: overrides you pick by hand. A directory and everything under it
+     gets the color. If several keys match, the longest one wins.
+  2. ANCHORS: a group of directories that shares one color. Same matching rule.
+  3. Hash: any other path gets a color derived from its location relative to
+     $HOME (or its absolute path, outside $HOME). The same relative path gives
+     the same color on every machine.
+
+Keys may start with "~", so one entry works on macOS and Linux.
+
+  bg -> the background color from the rules above
+  fg -> white or black, whichever has the higher contrast with bg
 """
 
+import colorsys
+import hashlib
 import os
 import sys
 
+# Overrides: pick the color for a specific directory (and everything under it).
 COLORS = {
     "~/src/notify": "#5ba363",
     "~/src/bitpanda-access-management/": "#d12308",
-    "~/src/android": "#677a6d",
+    "~/src/ios/app": "#989c99",
+    "~/src/android/app": "#677a6d",
+    "~/src/broker": "#0f0f0f",
+}
+
+# Anchors: one color for a group of directories.
+ANCHORS = {
     "~/src/ios": "#989c99",
+    "~/src/android": "#677a6d",
 }
 
 WHITE = (245, 245, 245)
 BLACK = (17, 17, 17)
+
+# Hashed colors use fixed saturation and lightness, so the white/black
+# foreground picker keeps enough contrast whatever the hue.
+HASH_SATURATION = 0.55
+HASH_LIGHTNESS = 0.25
 
 
 def normalize(path):
     return os.path.realpath(os.path.expanduser(path))
 
 
-def find_repo_root(path):
-    """Walk up from path to the nearest directory containing .git (dir or file)."""
-    current = path
-    while True:
-        if os.path.exists(os.path.join(current, ".git")):
-            return current
-        parent = os.path.dirname(current)
-        if parent == current:
-            return None
-        current = parent
+def is_under(path, base):
+    return os.path.commonpath([path, base]) == base
+
+
+def match(path, table):
+    """Return the value of the longest key in table that contains path, or None."""
+    best_base, best_value = None, None
+    for key, value in table.items():
+        base = normalize(key)
+        if is_under(path, base) and (best_base is None or len(base) > len(best_base)):
+            best_base, best_value = base, value
+    return best_value
+
+
+def relative_identity(path):
+    """Path relative to $HOME, so the same layout hashes the same on every machine."""
+    home = normalize("~")
+    if is_under(path, home):
+        return os.path.relpath(path, home)
+    return path
+
+
+def hashed_color(path):
+    digest = hashlib.sha256(relative_identity(path).encode("utf-8")).digest()
+    hue = int.from_bytes(digest[:4], "big") / 2**32
+    rgb = colorsys.hls_to_rgb(hue, HASH_LIGHTNESS, HASH_SATURATION)
+    return to_hex(tuple(round(c * 255) for c in rgb))
 
 
 def lookup(path):
-    """Return the mapped hex color for path, or None if there is no entry."""
-    mapping = {normalize(key): color for key, color in COLORS.items()}
+    """Return the background hex color for path."""
     path = normalize(path)
-    # Exact match first, so a plain directory entry still works inside a git repo
-    # (for example, a home directory that is itself a repo).
-    if path in mapping:
-        return mapping[path]
-    root = find_repo_root(path)
-    if root is not None:
-        return mapping.get(root)
-    return None
+    color = match(path, COLORS)
+    if color is None:
+        color = match(path, ANCHORS)
+    if color is None:
+        color = hashed_color(path)
+    return color
 
 
 def parse_hex(value):
@@ -89,9 +124,7 @@ if __name__ == "__main__":
         sys.exit("usage: dir-color.py <path> bg|fg")
     path, role = sys.argv[1], sys.argv[2]
     color = lookup(path)
-    if color is None:
-        print("default")
-    elif role == "bg":
+    if role == "bg":
         print(color)
     else:
         print(to_hex(foreground(parse_hex(color))))
