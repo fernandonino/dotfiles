@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Status bar colors for tmux, so you can tell windows apart at a glance.
 
-Usage: dir-color.py <path> bg|fg
-       dir-color.py --set-pane <pane_id> <path>   (stores "bg=...,fg=..." in the pane's @bar_style)
+Usage: dir-colors.py <path> bg|fg
+       dir-colors.py --set-pane <pane_id> <path>   (stores "bg=...,fg=..." in the pane's @bar_style)
 
 The path is resolved through symlinks, then the first rule that matches wins:
 
@@ -132,7 +132,7 @@ def set_pane_style(pane_id, path):
 
 
 if __name__ == "__main__":
-    usage = "usage: dir-color.py <path> bg|fg | --set-pane <pane_id> <path>"
+    usage = "usage: dir-colors.py <path> bg|fg | --set-pane <pane_id> <path>"
     if len(sys.argv) == 4 and sys.argv[1] == "--set-pane":
         set_pane_style(sys.argv[2], sys.argv[3])
     elif len(sys.argv) == 3 and sys.argv[2] in ("bg", "fg"):
