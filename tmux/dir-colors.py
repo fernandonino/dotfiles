@@ -27,11 +27,12 @@ import sys
 
 # Overrides: pick the color for a specific directory (and everything under it).
 COLORS = {
-    "~/src/notify": "#5ba363",
-    "~/src/bitpanda-access-management/": "#d12308",
-    "~/src/ios/app": "#989c99",
-    "~/src/android/app": "#677a6d",
-    "~/src/broker": "#0f0f0f",
+    "~/src/panorama": "#f15946",
+    "~/src/panorama-api": "#e01a4f",
+    "~/src/fern-fe": "#b8d5b8",
+    "~/src/writing": "#00abe7",
+    "~/src/lpulse": "#98ce00",
+    "~/src/mistune-json": "#0081af",
 }
 
 # Anchors: one color for a group of directories.
