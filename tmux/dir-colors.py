@@ -2,6 +2,7 @@
 """Status bar colors for tmux, so you can tell windows apart at a glance.
 
 Usage: dir-color.py <path> bg|fg
+       dir-color.py --set-pane <pane_id> <path>   (stores "bg=...,fg=..." in the pane's @bar_style)
 
 The path is resolved through symlinks, then the first rule that matches wins:
 
@@ -21,6 +22,7 @@ Keys may start with "~", so one entry works on macOS and Linux.
 import colorsys
 import hashlib
 import os
+import subprocess
 import sys
 
 # Overrides: pick the color for a specific directory (and everything under it).
@@ -119,12 +121,25 @@ def to_hex(rgb):
     return "#%02x%02x%02x" % rgb
 
 
-if __name__ == "__main__":
-    if len(sys.argv) != 3 or sys.argv[2] not in ("bg", "fg"):
-        sys.exit("usage: dir-color.py <path> bg|fg")
-    path, role = sys.argv[1], sys.argv[2]
+def set_pane_style(pane_id, path):
+    """Store the status-bar style for this pane's directory in the pane's @bar_style option."""
     color = lookup(path)
-    if role == "bg":
-        print(color)
+    style = f"bg={color},fg={to_hex(foreground(parse_hex(color)))}"
+    subprocess.run(
+        ["tmux", "set-option", "-p", "-t", pane_id, "@bar_style", style], check=True
+    )
+
+
+if __name__ == "__main__":
+    usage = "usage: dir-color.py <path> bg|fg | --set-pane <pane_id> <path>"
+    if len(sys.argv) == 4 and sys.argv[1] == "--set-pane":
+        set_pane_style(sys.argv[2], sys.argv[3])
+    elif len(sys.argv) == 3 and sys.argv[2] in ("bg", "fg"):
+        path, role = sys.argv[1], sys.argv[2]
+        color = lookup(path)
+        if role == "bg":
+            print(color)
+        else:
+            print(to_hex(foreground(parse_hex(color))))
     else:
-        print(to_hex(foreground(parse_hex(color))))
+        sys.exit(usage)
